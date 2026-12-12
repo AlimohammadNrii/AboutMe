@@ -40,6 +40,15 @@
   --color-khaki: #9a938a;
   --color-muted: #a7a7a3;
 
+  /* warm editorial palette — lower page sections */
+  --color-cream: #f7f2ea;
+  --color-linen: #fffcf6;
+  --color-sand: #ece0d1;
+  --color-walnut: #3a2a21;
+  --color-espresso: #241a14;
+  --color-clay: #8b715c;
+  --color-stone: #6d635a;
+
   --font-sans: 'Estedad', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Estedad', ui-sans-serif, system-ui, sans-serif;
   --font-latin: 'Archivo', ui-sans-serif, system-ui, sans-serif;
@@ -243,6 +252,78 @@
   .btn-solid:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  /* ---------------------- warm editorial (light sections) ---------------------- */
+
+  .light-section {
+    background-color: var(--color-cream);
+    color: #2a2521;
+  }
+
+  .btn-ink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    border: 1px solid rgba(58, 42, 33, 0.22);
+    border-radius: 999px;
+    padding: 0.62rem 1.25rem;
+    font-size: 0.8125rem;
+    color: var(--color-walnut);
+    background: transparent;
+    transition: background 0.5s var(--ease-quart), color 0.5s var(--ease-quart),
+      border-color 0.5s var(--ease-quart);
+  }
+  .btn-ink:hover {
+    background: var(--color-walnut);
+    border-color: var(--color-walnut);
+    color: var(--color-cream);
+  }
+
+  .btn-ink-solid {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    border-radius: 999px;
+    background: var(--color-walnut);
+    color: var(--color-cream);
+    padding: 0.78rem 1.5rem;
+    font-size: 0.8125rem;
+    transition: background 0.5s var(--ease-quart), transform 0.5s var(--ease-quart);
+  }
+  .btn-ink-solid:hover {
+    background: var(--color-espresso);
+  }
+
+  .btn-cream {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    border-radius: 999px;
+    background: var(--color-cream);
+    color: var(--color-walnut);
+    padding: 0.78rem 1.5rem;
+    font-size: 0.8125rem;
+    transition: background 0.5s var(--ease-quart), transform 0.5s var(--ease-quart);
+  }
+  .btn-cream:hover {
+    background: var(--color-linen);
+  }
+
+  .card-lift {
+    box-shadow: 0 26px 60px -40px rgba(58, 42, 33, 0.55);
+    transition: transform 0.7s var(--ease-quart), box-shadow 0.7s var(--ease-quart);
+  }
+  .card-lift:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 36px 72px -36px rgba(58, 42, 33, 0.45);
+  }
+
+  .hair-ink {
+    border-color: rgba(58, 42, 33, 0.12);
   }
 }
 

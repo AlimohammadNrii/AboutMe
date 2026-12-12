@@ -3,10 +3,13 @@ import { api } from '../lib/api'
 import type { Neighborhood, Project } from '../lib/types'
 import Hero from '../components/home/Hero'
 import Manifesto from '../components/home/Manifesto'
-import ProjectsShowcase from '../components/home/ProjectsShowcase'
+import CategoryCards from '../components/home/CategoryCards'
+import FeaturedProjects from '../components/home/FeaturedProjects'
+import LatestProjects from '../components/home/LatestProjects'
 import NeighborhoodsSection from '../components/home/NeighborhoodsSection'
+import GallerySection from '../components/home/GallerySection'
 import AboutTeaser from '../components/home/AboutTeaser'
-import ServicesList from '../components/home/ServicesList'
+import ServicesSection from '../components/home/ServicesSection'
 import ContactSection from '../components/home/ContactSection'
 
 export default function Home() {
@@ -32,15 +35,33 @@ export default function Home() {
   }, [])
 
   const featured = projects.find((project) => project.featured) ?? projects[0]
+  const latest = [...projects].reverse()
 
   return (
     <>
       <Hero project={featured} />
       <Manifesto />
-      <ProjectsShowcase projects={projects} loading={loading} />
+
+      {/* dark → warm ivory transition */}
+      <div
+        className="h-16 bg-gradient-to-b from-obsidian via-[#4a372b] to-cream md:h-24"
+        aria-hidden="true"
+      />
+
+      <CategoryCards />
+      <FeaturedProjects projects={projects} loading={loading} />
+      <LatestProjects projects={latest} />
       <NeighborhoodsSection neighborhoods={neighborhoods} loading={loading} />
+      <GallerySection />
       <AboutTeaser />
-      <ServicesList />
+      <ServicesSection />
+
+      {/* warm ivory → dark closing */}
+      <div
+        className="h-16 bg-gradient-to-b from-cream via-[#4a372b] to-obsidian md:h-24"
+        aria-hidden="true"
+      />
+
       <ContactSection neighborhoods={neighborhoods} />
     </>
   )
