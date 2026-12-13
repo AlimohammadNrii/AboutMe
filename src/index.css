@@ -1,0 +1,244 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ivory: #f7f3ec;
+    --cream: #fcfaf6;
+    --ink: #151310;
+    --line: #e2d9cb;
+    --brass: #a17f45;
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--ivory);
+  }
+
+  body {
+    @apply bg-ivory text-charcoal antialiased;
+    font-family: Inter, 'Vazirmatn', system-ui, sans-serif;
+    font-feature-settings: 'ss01' 1, 'cv05' 1;
+  }
+
+  html.is-fa body {
+    font-family: 'Vazirmatn', Inter, system-ui, sans-serif;
+  }
+
+  html.is-fa .font-display {
+    font-family: 'Vazirmatn', Inter, sans-serif;
+    font-weight: 300;
+  }
+
+  ::selection {
+    background: #26221e;
+    color: #f7f3ec;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 3px;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-[1480px] px-5 sm:px-8 lg:px-12 xl:px-16;
+  }
+
+  .eyebrow {
+    @apply text-[10px] font-medium uppercase tracking-widest2 text-stone;
+  }
+
+  html.is-fa .eyebrow {
+    letter-spacing: 0.16em;
+  }
+
+  .display {
+    @apply font-display font-light leading-[0.98] tracking-[-0.01em];
+  }
+
+  .h1 {
+    font-size: clamp(2.5rem, 5.6vw, 5rem);
+  }
+
+  .h2 {
+    font-size: clamp(2rem, 3.6vw, 3.4rem);
+  }
+
+  .h3 {
+    font-size: clamp(1.4rem, 2.2vw, 2rem);
+  }
+
+  .lede {
+    @apply text-[15px] leading-relaxed text-charcoal/70 sm:text-base;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 border border-transparent px-6 py-3 text-[12px] font-medium uppercase tracking-[0.16em] transition-all duration-300 ease-silk disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  html.is-fa .btn {
+    letter-spacing: 0.04em;
+    @apply text-[13px] font-normal normal-case;
+  }
+
+  .btn-primary {
+    @apply bg-charcoal text-ivory hover:bg-ink;
+  }
+
+  .btn-ghost {
+    @apply border-charcoal/25 text-charcoal hover:border-charcoal hover:bg-charcoal hover:text-ivory;
+  }
+
+  .btn-quiet {
+    @apply border-line bg-cream text-charcoal hover:border-charcoal/40;
+  }
+
+  .btn-brass {
+    @apply bg-brass text-ivory hover:bg-[#8f6f3a];
+  }
+
+  .btn-sm {
+    @apply px-4 py-2 text-[11px];
+  }
+
+  .btn-danger {
+    @apply border-red-900/20 text-red-900 hover:bg-red-900 hover:text-ivory;
+  }
+
+  .link-underline {
+    @apply relative inline-flex items-center gap-1.5 text-[12px] uppercase tracking-[0.16em] text-charcoal;
+  }
+
+  .link-underline::after {
+    content: '';
+    @apply absolute -bottom-1 left-0 h-px w-full origin-left scale-x-100 bg-charcoal/30 transition-transform duration-500 ease-silk;
+  }
+
+  .link-underline:hover::after {
+    @apply scale-x-0;
+  }
+
+  .card {
+    @apply border border-line/80 bg-cream;
+  }
+
+  .hairline {
+    @apply border-line;
+  }
+
+  .input {
+    @apply w-full border border-line bg-cream px-4 py-3 text-sm text-charcoal placeholder:text-stone/70 focus:border-charcoal/50 focus:outline-none focus:ring-0;
+  }
+
+  .label {
+    @apply mb-2 block text-[11px] font-medium uppercase tracking-[0.14em] text-stone;
+  }
+
+  html.is-fa .label {
+    @apply text-[12px] normal-case tracking-normal;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 border border-line bg-cream px-3 py-1.5 text-[11px] text-charcoal/70 transition-colors;
+  }
+
+  .chip-active {
+    @apply border-charcoal bg-charcoal text-ivory;
+  }
+
+  .table-row {
+    @apply grid items-center gap-3 border-b border-line/70 py-3 text-sm;
+  }
+
+  .stat-value {
+    @apply font-display text-4xl font-light tracking-tight sm:text-5xl;
+  }
+
+  .panel {
+    @apply border border-line bg-cream;
+  }
+
+  .studio-btn {
+    @apply inline-flex h-8 items-center justify-center gap-1.5 border border-line bg-cream px-2.5 text-[11px] text-charcoal/75 transition-colors hover:border-charcoal/40 hover:text-charcoal disabled:opacity-40;
+  }
+
+  .studio-btn-active {
+    @apply border-charcoal bg-charcoal text-ivory hover:text-ivory;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar-thumb {
+    background: #d9d0c1;
+    border-radius: 999px;
+  }
+
+  .writing-vertical {
+    writing-mode: vertical-rl;
+  }
+
+  .grain::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    background-image: radial-gradient(rgba(38, 34, 30, 0.08) 1px, transparent 1px);
+    background-size: 4px 4px;
+    mix-blend-mode: multiply;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .print-page {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

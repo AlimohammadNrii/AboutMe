@@ -1,0 +1,365 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("CUSTOMER")
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+
+  profile       UserProfile?
+  projects      Project[]
+  favorites     Favorite[]
+  consultations Consultation[]
+  orders        Order[]
+  notifications Notification[]
+  resets        PasswordReset[]
+  cartItems     CartItem[]
+}
+
+model UserProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  phone     String?
+  company   String?
+  city      String?
+  country   String?
+  bio       String?
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id           String   @id @default(cuid())
+  userId       String
+  name         String
+  propertyType String
+  totalArea    Float
+  floors       Int      @default(1)
+  unit         String   @default("m")
+  style        String
+  country      String?
+  city         String?
+  description  String?
+  status       String   @default("DRAFT")
+  cover        String?
+  shareToken   String?  @unique
+  shareEnabled Boolean  @default(false)
+  designerId   String?
+  notes        String?
+  planImage    String?
+  planScale    Float    @default(8)
+  planX        Float    @default(0)
+  planZ        Float    @default(0)
+  planOpacity  Float    @default(0.45)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  levels    Floor[]
+  rooms     Room[]
+  versions  DesignVersion[]
+  placements Placement[]
+
+  @@index([userId])
+}
+
+model Floor {
+  id        String @id @default(cuid())
+  projectId String
+  name      String
+  level     Int    @default(0)
+  height    Float  @default(2.8)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rooms     Room[]
+}
+
+model Room {
+  id            String   @id @default(cuid())
+  projectId     String
+  floorId       String?
+  name          String
+  type          String
+  shape         String   @default("RECT")
+  width         Float
+  depth         Float
+  height        Float    @default(2.8)
+  wallThickness Float    @default(0.12)
+  points        String
+  doors         String   @default("[]")
+  windows       String   @default("[]")
+  floorMaterial String   @default("oak-natural")
+  wallMaterial  String   @default("paint-ivory")
+  ceilingColor  String   @default("#F5F1E9")
+  wallColor     String   @default("#EFE7DA")
+  lighting      String   @default("{}")
+  ox            Float    @default(0)
+  oz            Float    @default(0)
+  order         Int      @default(0)
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  floor         Floor?   @relation(fields: [floorId], references: [id], onDelete: SetNull)
+  placements    Placement[]
+
+  @@index([projectId])
+}
+
+model Placement {
+  id         String   @id @default(cuid())
+  projectId  String
+  roomId     String
+  productId  String
+  kind       String
+  label      String?
+  x          Float    @default(0)
+  y          Float    @default(0)
+  z          Float    @default(0)
+  rotation   Float    @default(0)
+  scale      Float    @default(1)
+  width      Float
+  height     Float
+  depth      Float
+  color      String?
+  material   String?
+  config     String   @default("{}")
+  createdAt  DateTime @default(now())
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  room       Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+}
+
+model Product {
+  id             String  @id
+  name           String
+  nameFa         String
+  category       String
+  subcategory    String
+  brand          String
+  brandFa        String
+  description    String
+  descriptionFa  String
+  price          Float
+  currency       String  @default("EUR")
+  width          Float
+  height         Float
+  depth          Float
+  material       String
+  materialFa     String
+  colors         String  @default("[]")
+  style          String
+  code           String  @unique
+  availability   String  @default("IN_STOCK")
+  procedural     String
+  tags           String  @default("[]")
+  featured       Boolean @default(false)
+  active         Boolean @default(true)
+  createdAt      DateTime @default(now())
+}
+
+model Material {
+  id           String  @id
+  name         String
+  nameFa       String
+  category     String
+  kind         String
+  color        String
+  secondary    String?
+  texture      String
+  roughness    Float   @default(0.6)
+  metalness    Float   @default(0)
+  pricePerSqm  Float   @default(0)
+  style        String
+  active       Boolean @default(true)
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model DesignVersion {
+  id        String   @id @default(cuid())
+  projectId String
+  name      String
+  snapshot  String
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model Consultation {
+  id           String   @id @default(cuid())
+  userId       String?
+  name         String
+  email        String
+  phone        String?
+  service      String
+  preferredDate String
+  preferredTime String
+  message      String?
+  status       String   @default("NEW")
+  assignedTo   String?
+  images       String   @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model Order {
+  id        String   @id @default(cuid())
+  userId    String
+  status    String   @default("QUOTE_REQUESTED")
+  total     Float    @default(0)
+  note      String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  name      String
+  price     Float
+  qty       Int     @default(1)
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model CartItem {
+  id        String @id @default(cuid())
+  userId    String
+  productId String
+  qty       Int    @default(1)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model ContactRequest {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  message   String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+}
+
+model PortfolioProject {
+  id             String @id
+  slug           String @unique
+  title          String
+  titleFa        String
+  subtitle       String
+  subtitleFa     String
+  category       String
+  style          String
+  propertyType   String
+  area           Float
+  location       String
+  locationFa     String
+  year           Int
+  description    String
+  descriptionFa  String
+  beforeImage    String?
+  afterImage     String?
+  images         String @default("[]")
+  materials      String @default("[]")
+  furniture      String @default("[]")
+  roomDimensions String @default("{}")
+  featured       Boolean @default(false)
+  order          Int    @default(0)
+}
+
+model Testimonial {
+  id      String @id @default(cuid())
+  name    String
+  nameFa  String
+  role    String
+  roleFa  String
+  quote   String
+  quoteFa String
+  rating  Int    @default(5)
+  avatar  String?
+  order   Int    @default(0)
+}
+
+model BlogPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  titleFa     String
+  excerpt     String
+  excerptFa   String
+  body        String
+  bodyFa      String
+  cover       String?
+  status      String   @default("PUBLISHED")
+  publishedAt DateTime @default(now())
+}
+
+model Faq {
+  id         String @id @default(cuid())
+  question   String
+  questionFa String
+  answer     String
+  answerFa   String
+  category   String @default("GENERAL")
+  order      Int    @default(0)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ServicePackage {
+  id       String  @id
+  name     String
+  nameFa   String
+  price    Float?
+  currency String  @default("EUR")
+  billing  String  @default("PER_PROJECT")
+  features String  @default("[]")
+  featuresFa String @default("[]")
+  popular  Boolean @default(false)
+  order    Int     @default(0)
+  active   Boolean @default(true)
+}
+
+model SiteSetting {
+  key   String @id
+  value String
+}
