@@ -121,8 +121,8 @@ export function placeInRoom(
   const cx = (b.minX + b.maxX) / 2;
   const cz = (b.minZ + b.maxZ) / 2;
   const slot = slotOf(product.procedural);
-  const w = product.width / 2;
-  const d = product.depth / 2;
+  const w = product.width / 200;
+  const d = product.depth / 200;
   const inner = { minX: b.minX + t, maxX: b.maxX - t, minZ: b.minZ + t, maxZ: b.maxZ - t };
   const fit = (x: number, z: number): SlotPlacement => ({
     x: clamp(x, inner.minX + Math.min(w, (inner.maxX - inner.minX) / 2), inner.maxX - Math.min(w, (inner.maxX - inner.minX) / 2)),
@@ -135,10 +135,14 @@ export function placeInRoom(
       const p = fit(cx, inner.minZ + d + 0.04);
       return { ...p, rotation: 0 };
     }
-    case 'tv':
+    case 'tv': {
+      // Wall-mounted: the placement's Y is the bottom edge, 1.05 m above the floor.
+      const p = fit(cx, inner.maxZ - 0.12);
+      return { ...p, rotation: Math.PI, y: 1.05 };
+    }
     case 'console': {
       const p = fit(cx, inner.maxZ - d - 0.02);
-      return { ...p, rotation: Math.PI, y: product.height / 2 };
+      return { ...p, rotation: Math.PI, y: 0 };
     }
     case 'coffee':
       return fit(cx, cz + 0.1);
@@ -182,7 +186,7 @@ export function placeInRoom(
     }
     case 'decor': {
       const p = fit(inner.maxX - 0.08, cz);
-      return { ...p, rotation: -Math.PI / 2, y: product.height / 2 + 0.6 };
+      return { ...p, rotation: -Math.PI / 2, y: product.height / 200 + 0.6 };
     }
     case 'armchair':
       return { ...fit(inner.minX + d + 0.1, cz - 0.2), rotation: Math.PI / 2 };
@@ -225,6 +229,29 @@ export function addProductToRoom(room: Room, productId: string, existing: Placem
   const roomPlacements = existing.filter((p) => p.roomId === room.id);
   const slot = placeInRoom(room, product, roomPlacements.length, roomPlacements);
   return makePlacement(room, product, slot, roomPlacements);
+}
+
+/** Snap an object flush against the nearest wall, facing into the room. */
+export function snapToWall(room: Room, placement: Placement): Partial<Placement> {
+  const b = roomBounds(room);
+  const t = room.wallThickness || 0.12;
+  const inner = { minX: b.minX + t, maxX: b.maxX - t, minZ: b.minZ + t, maxZ: b.maxZ - t };
+  // Rotated 90° the object's depth runs along X and its width along Z.
+  const northSouth = { halfX: placement.width / 2, halfZ: placement.depth / 2 };
+  const eastWest = { halfX: placement.depth / 2, halfZ: placement.width / 2 };
+  const options: { distance: number; x: number; z: number; rotation: number; halfX: number; halfZ: number }[] = [
+    { distance: placement.z - inner.minZ, x: placement.x, z: inner.minZ + placement.depth / 2, rotation: 0, ...northSouth },
+    { distance: inner.maxZ - placement.z, x: placement.x, z: inner.maxZ - placement.depth / 2, rotation: Math.PI, ...northSouth },
+    { distance: placement.x - inner.minX, x: inner.minX + placement.depth / 2, z: placement.z, rotation: -Math.PI / 2, ...eastWest },
+    { distance: inner.maxX - placement.x, x: inner.maxX - placement.depth / 2, z: placement.z, rotation: Math.PI / 2, ...eastWest },
+  ];
+  options.sort((a, c) => a.distance - c.distance);
+  const best = options[0];
+  return {
+    rotation: best.rotation,
+    x: clamp(best.x, inner.minX + best.halfX, inner.maxX - best.halfX),
+    z: clamp(best.z, inner.minZ + best.halfZ, inner.maxZ - best.halfZ),
+  };
 }
 
 export function normalizeRoom(room: Room): Room {

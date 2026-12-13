@@ -4,6 +4,7 @@ import { FLOOR_MATERIALS, MATERIALS, WALL_MATERIALS, materialLabel } from '../da
 import { cx } from '../components/ui/primitives';
 import { PRODUCT_BY_ID } from '../data/catalog';
 import { parseList } from '../lib/format';
+import { MaterialSwatch } from './three/ProductThumb';
 
 const WALL_COLORS = ['#F5F1E9', '#EFE7DA', '#E4DCCD', '#D9CBB6', '#CFC4B3', '#B9A88F', '#6A4A34', '#3A352E', '#6E7A5A', '#8A5A3B'];
 
@@ -27,13 +28,13 @@ export function MaterialPanel() {
               onClick={() => updateRoom(room.id, { floorMaterial: material.id })}
               title={materialLabel(material.id, fa)}
               className={cx(
-                'group relative aspect-square border transition-all',
-                room.floorMaterial === material.id ? 'border-charcoal ring-1 ring-charcoal' : 'border-line hover:border-charcoal/40',
+                'group relative aspect-square overflow-hidden border transition-all duration-300',
+                room.floorMaterial === material.id
+                  ? 'border-charcoal ring-1 ring-charcoal'
+                  : 'border-line hover:-translate-y-0.5 hover:border-charcoal/40',
               )}
-              style={{
-                background: `linear-gradient(135deg, ${material.color} 0%, ${material.secondary ?? material.color} 100%)`,
-              }}
             >
+              <MaterialSwatch materialId={material.id} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
               <span className="absolute inset-x-0 bottom-0 truncate bg-cream/85 px-1 py-0.5 text-[8px] text-charcoal/70 opacity-0 transition-opacity group-hover:opacity-100">
                 {materialLabel(material.id, fa)}
               </span>
@@ -146,11 +147,11 @@ export function MaterialPanel() {
                   key={material.id}
                   onClick={() => updatePlacement(placement.id, { material: material.id, color: material.color })}
                   className={cx(
-                    'flex items-center gap-1.5 border px-1.5 py-1 text-[9px]',
+                    'flex items-center gap-1.5 border px-1.5 py-1 text-[9px] transition-colors',
                     placement.material === material.id ? 'border-charcoal' : 'border-line hover:border-charcoal/40',
                   )}
                 >
-                  <span className="h-3 w-3 shrink-0" style={{ background: material.color }} />
+                  <MaterialSwatch materialId={material.id} className="h-5 w-5 shrink-0 object-cover" />
                   <span className="truncate">{materialLabel(material.id, fa)}</span>
                 </button>
               ))}

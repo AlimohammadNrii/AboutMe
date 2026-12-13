@@ -1,8 +1,8 @@
 import { useI18n } from '../lib/i18n';
 import { useStudio } from './store';
 import { PRODUCTS } from '../data/catalog';
-import { ProductVisual } from '../components/site/visuals';
 import { parseList } from '../lib/format';
+import { ProductThumb } from './three/ProductThumb';
 import { cx } from '../components/ui/primitives';
 
 const LIGHT_KINDS = ['pendant', 'chandelier', 'ceiling-light', 'sconce', 'floor-lamp', 'table-lamp', 'led-strip', 'track-light'];
@@ -73,6 +73,51 @@ export function LightingPanel() {
             className="h-4 w-4 accent-charcoal"
           />
         </label>
+        <div>
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-stone">{fa ? 'نوردهی' : 'Exposure'}</p>
+            <span className="text-[10px] text-charcoal/60">{(lighting.exposure ?? 1.05).toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min={0.6}
+            max={1.7}
+            step={0.05}
+            value={lighting.exposure ?? 1.05}
+            onChange={(e) => updateRoom(room.id, { lighting: { ...lighting, exposure: Number(e.target.value) } })}
+            className="mt-1 w-full accent-charcoal"
+          />
+        </div>
+        <div>
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-stone">{fa ? 'جهت نور خورشید' : 'Sun direction'}</p>
+            <span className="text-[10px] text-charcoal/60">{Math.round(lighting.sunAzimuth ?? 40)}°</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={360}
+            step={5}
+            value={lighting.sunAzimuth ?? 40}
+            onChange={(e) => updateRoom(room.id, { lighting: { ...lighting, sunAzimuth: Number(e.target.value) } })}
+            className="mt-1 w-full accent-charcoal"
+          />
+        </div>
+        <div>
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-stone">{fa ? 'شدت نور چراغ‌ها' : 'Lamp intensity'}</p>
+            <span className="text-[10px] text-charcoal/60">{Math.round((lighting.lampIntensity ?? 1) * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min={0.1}
+            max={2}
+            step={0.05}
+            value={lighting.lampIntensity ?? 1}
+            onChange={(e) => updateRoom(room.id, { lighting: { ...lighting, lampIntensity: Number(e.target.value) } })}
+            className="mt-1 w-full accent-charcoal"
+          />
+        </div>
         {placement && (
           <div className="border-t border-line pt-3">
             <p className="text-[10px] uppercase tracking-[0.16em] text-stone">{fa ? 'ارتفاع نصب' : 'Mount height'}</p>
@@ -99,10 +144,14 @@ export function LightingPanel() {
               onClick={() => addPlacement(room.id, product.id)}
               className={cx('group border border-line bg-cream p-1.5 text-start transition-colors hover:border-charcoal/40')}
             >
-              <ProductVisual
+              <ProductThumb
                 kind={product.procedural}
+                width={product.width}
+                height={product.height}
+                depth={product.depth}
                 colors={parseList<string>(product.colors)}
-                className="aspect-[4/3] w-full"
+                material={product.material}
+                className="aspect-[4/3] w-full object-contain transition-transform duration-500 group-hover:scale-105"
               />
               <p className="mt-1 truncate text-[10px]">{fa ? product.nameFa : product.name}</p>
             </button>

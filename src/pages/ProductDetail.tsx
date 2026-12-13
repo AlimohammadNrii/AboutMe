@@ -6,7 +6,7 @@ import { useFetch } from '../lib/useFetch';
 import { useAuth } from '../lib/auth';
 import { api, post } from '../lib/api';
 import { Button, ButtonLink, Spinner, cx } from '../components/ui/primitives';
-import { ProductVisual } from '../components/site/visuals';
+import { ProductThumb } from '../studio/three/ProductThumb';
 import { ProductCard } from '../components/site/ProductCard';
 import { categoryLabel } from '../data/catalog';
 import { formatPrice, parseList } from '../lib/format';
@@ -97,7 +97,18 @@ export default function ProductDetail() {
 
       <section className="container-x grid gap-10 pb-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
         <div>
-          <ProductVisual kind={product.procedural} colors={colors} code={product.code} className="border border-line" />
+          <div className="aspect-[4/3] w-full overflow-hidden border border-line bg-[#EFE9DE]">
+            <ProductThumb
+              kind={product.procedural}
+              width={product.width}
+              height={product.height}
+              depth={product.depth}
+              colors={colors}
+              material={product.material}
+              className="h-full w-full object-contain"
+              eager
+            />
+          </div>
           <div className="mt-3 grid grid-cols-4 gap-2">
             {colors.map((color, index) => (
               <button

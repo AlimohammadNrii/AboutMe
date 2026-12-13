@@ -40,6 +40,10 @@ export type Lighting = {
   warmth: number;
   night: boolean;
   lamps: boolean;
+  /** Optional render controls — absent values fall back to studio defaults. */
+  exposure?: number;
+  sunAzimuth?: number;
+  lampIntensity?: number;
 };
 
 export type Room = {

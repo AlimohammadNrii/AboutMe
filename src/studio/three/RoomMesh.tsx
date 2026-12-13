@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { Room } from '../../lib/types';
 import { MATERIAL_BY_ID } from '../../data/materials';
 import { wallSpans, wallsOf } from '../../lib/geometry';
-import { textureFor } from './textures';
+import { surfaceKindOf, surfaceMaterial } from './pbr';
+import { scaleUV } from './models/core';
 
 function shapeOf(points: [number, number][]) {
   const shape = new THREE.Shape();
@@ -14,6 +15,8 @@ function shapeOf(points: [number, number][]) {
   shape.closePath();
   return shape;
 }
+
+const TILE = 0.85; // texture repeats per metre
 
 /**
  * Walls are rendered as single inward-facing planes. From an orbit camera
@@ -35,49 +38,53 @@ export function RoomMesh({
   const floorMaterial = MATERIAL_BY_ID[room.floorMaterial];
   const wallMaterial = MATERIAL_BY_ID[room.wallMaterial];
 
-  const floorMap = useMemo(
+  const floorGeo = useMemo(() => scaleUV(new THREE.ShapeGeometry(shape, 12), TILE, TILE), [shape]);
+  const ceilingGeo = useMemo(() => new THREE.ShapeGeometry(shape, 12), [shape]);
+
+  const floorMat = useMemo(
     () =>
-      textureFor(
-        room.floorMaterial,
-        floorMaterial?.color ?? '#C9A579',
-        floorMaterial?.texture ?? 'wood',
-        floorMaterial?.secondary,
-      ),
+      surfaceMaterial({
+        kind: surfaceKindOf(room.floorMaterial, 'wood'),
+        color: floorMaterial?.color ?? '#C9A579',
+        secondary: floorMaterial?.secondary,
+        roughness: floorMaterial?.roughness ?? 0.5,
+        metalness: floorMaterial?.metalness ?? 0,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.35,
+        bumpScale: 0.012,
+      }),
     [room.floorMaterial, floorMaterial],
   );
 
-  const wallMap = useMemo(
+  const wallMat = useMemo(
     () =>
-      textureFor(
-        room.wallMaterial,
-        room.wallColor || wallMaterial?.color || '#EFE7DA',
-        wallMaterial?.texture ?? 'paint',
-        wallMaterial?.secondary,
-      ),
+      surfaceMaterial({
+        kind: surfaceKindOf(room.wallMaterial, 'plaster'),
+        color: room.wallColor || wallMaterial?.color || '#EFE7DA',
+        secondary: wallMaterial?.secondary,
+        roughness: wallMaterial?.roughness ?? 0.92,
+        bumpScale: 0.004,
+      }),
     [room.wallMaterial, room.wallColor, wallMaterial],
+  );
+
+  const ceilingMat = useMemo(
+    () => surfaceMaterial({ kind: 'plaster', color: room.ceilingColor, roughness: 0.95, bumpScale: 0.002, side: THREE.BackSide }),
+    [room.ceilingColor],
+  );
+
+  const trimMat = useMemo(() => surfaceMaterial({ kind: 'plaster', color: '#F7F3EC', roughness: 0.55 }), []);
+  const darkTrim = useMemo(() => surfaceMaterial({ kind: 'metal', color: '#2C2925', roughness: 0.42, metalness: 0.55 }), []);
+  const glassMat = useMemo(
+    () => surfaceMaterial({ kind: 'glass', color: '#DCE7E6', opacity: 0.3, transparent: true, side: THREE.DoubleSide }),
+    [],
   );
 
   return (
     <group>
-      {/* floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <shapeGeometry args={[shape]} />
-        <meshStandardMaterial
-          map={floorMap}
-          color={floorMaterial?.color ?? '#C9A579'}
-          roughness={floorMaterial?.roughness ?? 0.55}
-          metalness={floorMaterial?.metalness ?? 0}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} geometry={floorGeo} material={floorMat} receiveShadow />
 
-      {/* ceiling — visible from below, only in walkthrough or night mode */}
-      {showCeiling && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, room.height, 0]}>
-          <shapeGeometry args={[shape]} />
-          <meshStandardMaterial color={room.ceilingColor} roughness={0.9} side={THREE.BackSide} />
-        </mesh>
-      )}
+      {showCeiling && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, room.height, 0]} geometry={ceilingGeo} material={ceilingMat} />}
 
       {showWalls &&
         segments.map((segment) => {
@@ -97,17 +104,16 @@ export function RoomMesh({
                 const length = span.end - span.start;
                 if (length <= 0.001) return null;
                 const [x, z] = pointAt((span.start + span.end) / 2);
+                const geometry = scaleUV(new THREE.PlaneGeometry(length, room.height), length * TILE, room.height * TILE);
                 return (
-                  <mesh key={index} position={[x, room.height / 2, z]} rotation={[0, rotationY, 0]} receiveShadow>
-                    <planeGeometry args={[length, room.height]} />
-                    <meshStandardMaterial
-                      map={wallMap}
-                      color={room.wallColor}
-                      roughness={wallMaterial?.roughness ?? 0.9}
-                      metalness={0}
-                      side={THREE.FrontSide}
-                    />
-                  </mesh>
+                  <mesh
+                    key={index}
+                    position={[x, room.height / 2, z]}
+                    rotation={[0, rotationY, 0]}
+                    geometry={geometry}
+                    material={wallMat}
+                    receiveShadow
+                  />
                 );
               })}
 
@@ -120,79 +126,67 @@ export function RoomMesh({
                 return (
                   <group key={opening.id}>
                     {lintel > 0.01 && (
-                      <mesh position={[x, top + lintel / 2, z]} rotation={[0, rotationY, 0]} receiveShadow>
-                        <planeGeometry args={[opening.width, lintel]} />
-                        <meshStandardMaterial
-                          map={wallMap}
-                          color={room.wallColor}
-                          roughness={0.9}
-                          side={THREE.FrontSide}
-                        />
-                      </mesh>
+                      <mesh
+                        position={[x, top + lintel / 2, z]}
+                        rotation={[0, rotationY, 0]}
+                        geometry={scaleUV(new THREE.PlaneGeometry(opening.width, lintel), opening.width * TILE, lintel * TILE)}
+                        material={wallMat}
+                        receiveShadow
+                      />
                     )}
                     {!isDoor && sill > 0.01 && (
-                      <mesh position={[x, sill / 2, z]} rotation={[0, rotationY, 0]} receiveShadow>
-                        <planeGeometry args={[opening.width, sill]} />
-                        <meshStandardMaterial
-                          map={wallMap}
-                          color={room.wallColor}
-                          roughness={0.9}
-                          side={THREE.FrontSide}
-                        />
-                      </mesh>
+                      <mesh
+                        position={[x, sill / 2, z]}
+                        rotation={[0, rotationY, 0]}
+                        geometry={scaleUV(new THREE.PlaneGeometry(opening.width, sill), opening.width * TILE, sill * TILE)}
+                        material={wallMat}
+                        receiveShadow
+                      />
                     )}
 
-                    {/* frame: four slim bars around the opening */}
+                    {/* reveal + frame */}
                     <group position={[x, 0, z]} rotation={[0, rotationY, 0]}>
                       {[
-                        { pos: [-opening.width / 2, sill + opening.height / 2, 0] as [number, number, number], size: [0.05, opening.height, 0.09] as [number, number, number] },
-                        { pos: [opening.width / 2, sill + opening.height / 2, 0] as [number, number, number], size: [0.05, opening.height, 0.09] as [number, number, number] },
-                        { pos: [0, top, 0] as [number, number, number], size: [opening.width, 0.05, 0.09] as [number, number, number] },
-                        { pos: [0, sill, 0] as [number, number, number], size: [opening.width, 0.05, 0.09] as [number, number, number] },
+                        { pos: [-opening.width / 2, sill + opening.height / 2, 0] as [number, number, number], size: [0.06, opening.height, 0.14] as [number, number, number] },
+                        { pos: [opening.width / 2, sill + opening.height / 2, 0] as [number, number, number], size: [0.06, opening.height, 0.14] as [number, number, number] },
+                        { pos: [0, top, 0] as [number, number, number], size: [opening.width, 0.06, 0.14] as [number, number, number] },
+                        { pos: [0, sill, 0] as [number, number, number], size: [opening.width, 0.06, 0.14] as [number, number, number] },
                       ].map((bar, barIndex) => (
-                        <mesh key={barIndex} position={bar.pos} castShadow>
+                        <mesh key={barIndex} position={bar.pos} material={darkTrim} castShadow>
                           <boxGeometry args={bar.size} />
-                          <meshStandardMaterial color={isDoor ? '#8B6B4C' : '#3A352E'} roughness={0.5} />
                         </mesh>
                       ))}
 
                       {isDoor ? (
-                        <mesh
-                          position={[opening.width / 2 - 0.02, opening.height / 2, 0.02]}
-                          rotation={[0, -0.7, 0]}
-                          castShadow
-                        >
-                          <boxGeometry args={[opening.width - 0.06, opening.height - 0.06, 0.04]} />
-                          <meshStandardMaterial color="#EFE7DA" roughness={0.6} />
-                        </mesh>
+                        <>
+                          <mesh position={[opening.width / 2 - 0.02, opening.height / 2, 0.02]} rotation={[0, -0.7, 0]} material={trimMat} castShadow>
+                            <boxGeometry args={[opening.width - 0.06, opening.height - 0.06, 0.045]} />
+                          </mesh>
+                          <mesh position={[opening.width / 2 - 0.12, 1.02, 0.06]} rotation={[0, -0.7, 0]} material={darkTrim}>
+                            <boxGeometry args={[0.02, 0.02, 0.14]} />
+                          </mesh>
+                        </>
                       ) : (
-                        <mesh position={[0, sill + opening.height / 2, 0]}>
-                          <planeGeometry args={[opening.width - 0.06, opening.height - 0.06]} />
-                          <meshPhysicalMaterial
-                            color="#DDE3E0"
-                            transparent
-                            opacity={0.32}
-                            roughness={0.05}
-                            metalness={0.1}
-                            transmission={0.6}
-                            side={THREE.DoubleSide}
-                          />
-                        </mesh>
+                        <>
+                          <mesh position={[0, sill + opening.height / 2, 0]} geometry={new THREE.PlaneGeometry(opening.width - 0.06, opening.height - 0.06)} material={glassMat} />
+                          <mesh position={[0, sill - 0.02, 0.06]} material={trimMat} castShadow receiveShadow>
+                            <boxGeometry args={[opening.width + 0.08, 0.035, 0.2]} />
+                          </mesh>
+                        </>
                       )}
                     </group>
                   </group>
                 );
               })}
 
-              {/* skirting */}
+              {/* skirting board */}
               {spans.map((span, index) => {
                 const length = span.end - span.start;
                 if (length <= 0.01) return null;
                 const [x, z] = pointAt((span.start + span.end) / 2);
                 return (
-                  <mesh key={`s${index}`} position={[x, 0.045, z]} rotation={[0, rotationY, 0]}>
-                    <planeGeometry args={[length, 0.09]} />
-                    <meshStandardMaterial color="#EFE7DA" roughness={0.7} side={THREE.FrontSide} />
+                  <mesh key={`s${index}`} position={[x, 0.05, z]} rotation={[0, rotationY, 0]} material={trimMat} castShadow receiveShadow>
+                    <boxGeometry args={[length, 0.1, 0.02]} />
                   </mesh>
                 );
               })}

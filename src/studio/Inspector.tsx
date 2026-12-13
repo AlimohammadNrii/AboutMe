@@ -1,4 +1,4 @@
-import { Copy, Link2, Trash2 } from 'lucide-react';
+import { Copy, Link2, Maximize2, Move, RotateCw, Trash2 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStudio } from './store';
 import { PRODUCT_BY_ID, PRODUCTS } from '../data/catalog';
@@ -6,7 +6,7 @@ import { MATERIALS, materialLabel } from '../data/materials';
 import { ROOM_TYPES, roomType } from '../data/rooms';
 import { formatArea, formatLength, parseList } from '../lib/format';
 import { lShapePoints, polygonPerimeter, rectPoints, roomSurfaces } from '../lib/geometry';
-import { roomArea } from './placement';
+import { roomArea, snapToWall } from './placement';
 import { Button, Field, Input, Select, cx } from '../components/ui/primitives';
 import { Link } from 'react-router-dom';
 
@@ -24,6 +24,9 @@ export function Inspector() {
     rotateSelected,
     deleteRoom,
     select,
+    beginHistory,
+    transformMode,
+    setTransformMode,
   } = useStudio();
 
   const room = rooms.find((r) => r.id === activeRoomId);
@@ -96,6 +99,45 @@ export function Inspector() {
               onChange={(e) => updatePlacement(placement.id, { rotation: (Number(e.target.value) * Math.PI) / 180 })}
               className="mt-1 w-full accent-charcoal"
             />
+          </div>
+          <div className="flex gap-1">
+            {([
+              { key: 'translate', icon: Move, label: fa ? 'جابه‌جایی' : 'Move' },
+              { key: 'rotate', icon: RotateCw, label: fa ? 'چرخش' : 'Rotate' },
+              { key: 'scale', icon: Maximize2, label: fa ? 'مقیاس' : 'Scale' },
+            ] as const).map((mode) => (
+              <button
+                key={mode.key}
+                onClick={() => setTransformMode(mode.key)}
+                className={cx(
+                  'flex flex-1 items-center justify-center gap-1 border px-1 py-1.5 text-[9px] uppercase tracking-[0.08em]',
+                  transformMode === mode.key ? 'border-charcoal bg-charcoal text-ivory' : 'border-line text-charcoal/60 hover:border-charcoal/40',
+                )}
+              >
+                <mode.icon size={10} /> {mode.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              className="studio-btn"
+              onClick={() => {
+                if (!room) return;
+                beginHistory();
+                updatePlacement(placement.id, snapToWall(room, placement));
+              }}
+            >
+              {fa ? 'چسباندن به دیوار' : 'Snap to wall'}
+            </button>
+            <button
+              className="studio-btn"
+              onClick={() => {
+                beginHistory();
+                updatePlacement(placement.id, { y: 0 });
+              }}
+            >
+              {fa ? 'قرارگیری روی زمین' : 'Drop to floor'}
+            </button>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <Field label={t('studio.width')}>

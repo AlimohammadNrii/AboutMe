@@ -1,221 +1,123 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Suspense, useEffect } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { Move, RotateCw, Maximize2, Gauge, MousePointerClick, Check, X } from 'lucide-react';
 import * as THREE from 'three';
 import { useI18n } from '../lib/i18n';
-import { useStudio } from './store';
+import { useStudio, type Quality, type TransformMode } from './store';
 import { roomBounds } from './placement';
-import { RoomMesh } from './three/RoomMesh';
-import { Furniture3D } from './three/Furniture3D';
+import { SceneStage } from './three/SceneStage';
+import { cx } from '../components/ui/primitives';
 
-function SceneContents({ roomId }: { roomId: string }) {
-  const { rooms, placements, selected, camera, updatePlacement, select, beginHistory } = useStudio();
-  const room = rooms.find((r) => r.id === roomId);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const controls = useRef<any>(null);
-  const { camera: threeCamera, gl } = useThree();
-  const [dragging, setDragging] = useState<string | null>(null);
-  const keys = useRef<Record<string, boolean>>({});
+const MODES: { key: TransformMode; icon: typeof Move; en: string; fa: string }[] = [
+  { key: 'translate', icon: Move, en: 'Move', fa: 'جابه‌جایی' },
+  { key: 'rotate', icon: RotateCw, en: 'Rotate', fa: 'چرخش' },
+  { key: 'scale', icon: Maximize2, en: 'Scale', fa: 'مقیاس' },
+];
 
-  const bounds = room ? roomBounds(room) : { minX: 0, maxX: 4, minZ: 0, maxZ: 4, width: 4, depth: 4 };
-  const cx = (bounds.minX + bounds.maxX) / 2;
-  const cz = (bounds.minZ + bounds.maxZ) / 2;
-  const roomHeight = room?.height ?? 2.8;
-  const roomPlacements = placements.filter((p) => p.roomId === roomId);
+const QUALITIES: { key: Quality; en: string; fa: string }[] = [
+  { key: 'high', en: 'High', fa: 'بالا' },
+  { key: 'balanced', en: 'Balanced', fa: 'متعادل' },
+  { key: 'low', en: 'Fast', fa: 'سریع' },
+];
+
+/** Keyboard shortcuts keep the 3D editor precise without leaving the viewport. */
+function useKeyboardEditing() {
+  const rooms = useStudio((state) => state.rooms);
+  const activeRoomId = useStudio((state) => state.activeRoomId);
+  const selected = useStudio((state) => state.selected);
+  const placements = useStudio((state) => state.placements);
+  const updatePlacement = useStudio((state) => state.updatePlacement);
+  const beginHistory = useStudio((state) => state.beginHistory);
+  const rotateSelected = useStudio((state) => state.rotateSelected);
+  const deleteSelected = useStudio((state) => state.deleteSelected);
+  const select = useStudio((state) => state.select);
+  const setTransformMode = useStudio((state) => state.setTransformMode);
+  const placing = useStudio((state) => state.placing);
+  const setPlacing = useStudio((state) => state.setPlacing);
 
   useEffect(() => {
-    const controlsRef = controls.current;
-    if (!controlsRef || !room) return;
-    const distance = Math.max(bounds.width, bounds.depth) * 1.25 + 2;
-    const target = new THREE.Vector3(cx, roomHeight * 0.45, cz);
-    switch (camera) {
-      case 'top':
-        threeCamera.position.set(cx, Math.max(bounds.width, bounds.depth) * 1.6 + 3, cz + 0.01);
-        target.set(cx, 0, cz);
-        break;
-      case 'front':
-        threeCamera.position.set(cx, roomHeight * 0.6, bounds.maxZ + distance);
-        break;
-      case 'side':
-        threeCamera.position.set(bounds.maxX + distance, roomHeight * 0.6, cz);
-        break;
-      case 'walk':
-        threeCamera.position.set(cx, 1.62, cz + Math.min(0.9, bounds.depth * 0.22));
-        target.set(cx, 1.45, bounds.minZ + 0.15);
-        break;
-      default:
-        threeCamera.position.set(cx + distance * 0.7, roomHeight * 1.35 + 1.2, bounds.maxZ + distance * 0.75);
-        target.set(cx, roomHeight * 0.4, cz);
-    }
-    if (threeCamera instanceof THREE.PerspectiveCamera) {
-      const nextFov = camera === 'walk' ? 70 : 46;
-      if (Math.abs(threeCamera.fov - nextFov) > 0.01) {
-        threeCamera.fov = nextFov;
-        threeCamera.updateProjectionMatrix();
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (event.key === 'Escape') {
+        if (placing) setPlacing(null);
+        else select([]);
+        return;
       }
-    }
-    controlsRef.target.copy(target);
-    controlsRef.update();
-  }, [camera, roomId, cx, cz, bounds.width, bounds.depth, bounds.maxX, bounds.maxZ, bounds.minZ, roomHeight, threeCamera, room]);
-
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      keys.current[e.key.toLowerCase()] = true;
-    };
-    const up = (e: KeyboardEvent) => {
-      keys.current[e.key.toLowerCase()] = false;
-    };
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (camera !== 'walk') return;
-    let frame = 0;
-    const clock = new THREE.Clock();
-    const animate = () => {
-      const controlsRef = controls.current;
-      if (controlsRef) {
-        const delta = clock.getDelta();
-        const speed = 2.2 * delta;
-        const direction = new THREE.Vector3();
-        threeCamera.getWorldDirection(direction);
-        direction.y = 0;
-        direction.normalize();
-        const right = new THREE.Vector3().crossVectors(direction, new THREE.Vector3(0, 1, 0)).normalize();
-        const move = new THREE.Vector3();
-        if (keys.current['w'] || keys.current['arrowup']) move.add(direction);
-        if (keys.current['s'] || keys.current['arrowdown']) move.sub(direction);
-        if (keys.current['a'] || keys.current['arrowleft']) move.sub(right);
-        if (keys.current['d'] || keys.current['arrowright']) move.add(right);
-        if (move.lengthSq() > 0) {
-          move.normalize().multiplyScalar(speed);
-          threeCamera.position.add(move);
-          controlsRef.target.add(move);
-          threeCamera.position.y = 1.62;
-          controlsRef.update();
-        }
+      if (event.key === 'Enter' && placing) {
+        setPlacing(null);
+        return;
       }
-      frame = requestAnimationFrame(animate);
+      if (event.key === '1') return setTransformMode('translate');
+      if (event.key === '2') return setTransformMode('rotate');
+      if (event.key === '3') return setTransformMode('scale');
+      if ((event.key === 'Delete' || event.key === 'Backspace') && selected.length) {
+        event.preventDefault();
+        deleteSelected();
+        return;
+      }
+      if ((event.key === 'r' || event.key === 'R') && selected.length) {
+        beginHistory();
+        rotateSelected((event.shiftKey ? -1 : 1) * (Math.PI / 12));
+        return;
+      }
+      const step = event.shiftKey ? 0.25 : 0.05;
+      const vectors: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      };
+      const delta = vectors[event.key];
+      if (!delta || !selected.length) return;
+      event.preventDefault();
+      const room = rooms.find((item) => item.id === activeRoomId);
+      const bounds = room ? roomBounds(room) : null;
+      selected.forEach((id) => {
+        const placement = placements.find((item) => item.id === id);
+        if (!placement) return;
+        const nextX = placement.x + delta[0];
+        const nextZ = placement.z + delta[1];
+        updatePlacement(id, {
+          x: bounds ? THREE.MathUtils.clamp(nextX, bounds.minX + 0.05, bounds.maxX - 0.05) : nextX,
+          z: bounds ? THREE.MathUtils.clamp(nextZ, bounds.minZ + 0.05, bounds.maxZ - 0.05) : nextZ,
+        });
+      });
     };
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [camera, threeCamera]);
-
-  useEffect(() => {
-    const up = () => setDragging(null);
-    window.addEventListener('pointerup', up);
-    return () => window.removeEventListener('pointerup', up);
-  }, []);
-
-  if (!room) return null;
-  const lighting = room.lighting;
-  const night = lighting.night;
-  const daylight = lighting.daylight ?? 0.85;
-
-  return (
-    <>
-      <color attach="background" args={[night ? '#15120F' : '#EDE6DA']} />
-      <fog attach="fog" args={[night ? '#15120F' : '#EDE6DA', 18, 42]} />
-
-      <ambientLight intensity={night ? 0.18 : 0.35 + daylight * 0.35} color={night ? '#8FA3C0' : '#FFF6E8'} />
-      <hemisphereLight intensity={night ? 0.12 : 0.35} groundColor="#C9A579" color="#FBF3E2" />
-      <directionalLight
-        position={[cx + 6, 9, cz + 5]}
-        intensity={night ? 0.18 : 1.4 * daylight + 0.2}
-        color={night ? '#AFC6E8' : lighting.warmth < 2900 ? '#FFE2B8' : '#FFF6EA'}
-        castShadow
-        shadow-mapSize-width={1536}
-        shadow-mapSize-height={1536}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-        shadow-bias={-0.0004}
-      />
-
-      {lighting.lamps &&
-        roomPlacements
-          .filter((p) => ['pendant', 'chandelier', 'ceiling-light', 'floor-lamp', 'table-lamp', 'sconce'].includes(p.kind))
-          .map((p) => (
-            <pointLight
-              key={p.id}
-              position={[p.x, p.y + p.height * 0.5, p.z]}
-              intensity={night ? 2.6 : 1.1}
-              distance={7}
-              decay={2}
-              color={lighting.warmth <= 2800 ? '#FFD3A0' : lighting.warmth <= 3400 ? '#FFE8CC' : '#E8F0FF'}
-            />
-          ))}
-
-      <RoomMesh room={room} showCeiling={camera === 'walk' || night} />
-
-      {roomPlacements.map((placement) => (
-        <group
-          key={placement.id}
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            select([placement.id]);
-            beginHistory();
-            setDragging(placement.id);
-            gl.domElement.style.cursor = 'grabbing';
-          }}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            gl.domElement.style.cursor = 'grab';
-          }}
-          onPointerOut={() => {
-            gl.domElement.style.cursor = 'default';
-          }}
-        >
-          <Furniture3D placement={placement} selected={selected.includes(placement.id)} />
-        </group>
-      ))}
-
-      {/* invisible drag plane */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[cx, 0.002, cz]}
-        visible={false}
-        onPointerMove={(e) => {
-          if (!dragging) return;
-          e.stopPropagation();
-          const next = { x: Number(e.point.x.toFixed(3)), z: Number(e.point.z.toFixed(3)) };
-          const clamped = {
-            x: Math.min(Math.max(next.x, bounds.minX + 0.1), bounds.maxX - 0.1),
-            z: Math.min(Math.max(next.z, bounds.minZ + 0.1), bounds.maxZ - 0.1),
-          };
-          updatePlacement(dragging, clamped);
-        }}
-        onPointerUp={() => setDragging(null)}
-      >
-        <planeGeometry args={[bounds.width + 4, bounds.depth + 4]} />
-        <meshBasicMaterial transparent opacity={0} />
-      </mesh>
-
-      <OrbitControls
-        ref={controls}
-        makeDefault
-        enableDamping
-        dampingFactor={0.08}
-        minDistance={1.2}
-        maxDistance={32}
-        maxPolarAngle={Math.PI / 2.02}
-        target={[cx, roomHeight * 0.4, cz]}
-      />
-    </>
-  );
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [
+    rooms,
+    activeRoomId,
+    selected,
+    placements,
+    updatePlacement,
+    beginHistory,
+    rotateSelected,
+    deleteSelected,
+    select,
+    setTransformMode,
+    placing,
+    setPlacing,
+  ]);
 }
 
 export function Scene3D() {
-  const { rooms, activeRoomId, camera } = useStudio();
   const { fa } = useI18n();
-  const room = rooms.find((r) => r.id === activeRoomId);
+  const rooms = useStudio((state) => state.rooms);
+  const activeRoomId = useStudio((state) => state.activeRoomId);
+  const camera = useStudio((state) => state.camera);
+  const quality = useStudio((state) => state.quality);
+  const setQuality = useStudio((state) => state.setQuality);
+  const transformMode = useStudio((state) => state.transformMode);
+  const setTransformMode = useStudio((state) => state.setTransformMode);
+  const placing = useStudio((state) => state.placing);
+  const setPlacing = useStudio((state) => state.setPlacing);
+  const placements = useStudio((state) => state.placements);
 
+  useKeyboardEditing();
+
+  const room = rooms.find((item) => item.id === activeRoomId);
   if (!room) {
     return (
       <div className="flex h-full items-center justify-center bg-[#EDE6DA] text-sm text-stone">
@@ -225,30 +127,91 @@ export function Scene3D() {
   }
 
   const bounds = roomBounds(room);
+  const placingObject = placements.find((item) => item.id === placing);
 
   return (
     <div className="relative h-full w-full">
       <Canvas
         shadows
-        dpr={[1, 1.75]}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        dpr={quality === 'high' ? [1, 2] : quality === 'balanced' ? [1, 1.5] : [0.7, 1]}
+        gl={{ antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false }}
         camera={{
-          position: [bounds.width * 1.6, 3.4, bounds.depth * 2.2],
-          fov: camera === 'walk' ? 68 : 46,
+          position: [bounds.width * 1.5, room.height * 1.4, bounds.depth * 2.4],
+          fov: camera === 'walk' ? 72 : 42,
           near: 0.05,
-          far: 120,
+          far: 140,
+        }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.05;
+          gl.shadowMap.type = THREE.PCFSoftShadowMap;
         }}
       >
         <Suspense fallback={null}>
-          <SceneContents roomId={room.id} />
+          <SceneStage room={room} />
         </Suspense>
       </Canvas>
-      <div className="pointer-events-none absolute bottom-3 left-3 flex gap-2 text-[10px] uppercase tracking-[0.16em] text-charcoal/50">
+
+      {/* viewport controls */}
+      <div className="pointer-events-auto absolute end-3 top-3 flex flex-col items-end gap-2">
+        <div className="flex border border-line bg-cream/95 p-0.5 shadow-sm backdrop-blur">
+          {MODES.map((mode) => (
+            <button
+              key={mode.key}
+              onClick={() => setTransformMode(mode.key)}
+              title={fa ? mode.fa : mode.en}
+              className={cx(
+                'flex items-center gap-1 px-2 py-1.5 text-[10px] uppercase tracking-[0.1em] transition-colors',
+                transformMode === mode.key ? 'bg-charcoal text-ivory' : 'text-charcoal/60 hover:text-charcoal',
+              )}
+            >
+              <mode.icon size={11} />
+              <span className="hidden lg:inline">{fa ? mode.fa : mode.en}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 border border-line bg-cream/95 px-1.5 py-1 shadow-sm backdrop-blur">
+          <Gauge size={11} className="text-charcoal/50" />
+          {QUALITIES.map((item) => (
+            <button
+              key={item.key}
+              onClick={() => setQuality(item.key)}
+              className={cx(
+                'px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] transition-colors',
+                quality === item.key ? 'text-charcoal' : 'text-charcoal/40 hover:text-charcoal/70',
+              )}
+            >
+              {fa ? item.fa : item.en}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {placingObject && (
+        <div className="pointer-events-auto absolute inset-x-0 bottom-16 mx-auto flex w-fit items-center gap-3 border border-charcoal/20 bg-cream/95 px-3 py-2 shadow-lg backdrop-blur">
+          <MousePointerClick size={14} className="text-brass" />
+          <span className="text-[11px] text-charcoal/80">
+            {fa
+              ? 'نشانگر را حرکت دهید و برای چیدمان کلیک کنید'
+              : 'Move the pointer to position, then click to place'}
+          </span>
+          <button onClick={() => setPlacing(null)} className="flex items-center gap-1 bg-charcoal px-2 py-1 text-[10px] text-ivory">
+            <Check size={10} /> {fa ? 'تأیید' : 'Place'}
+          </button>
+          <button onClick={() => setPlacing(null)} className="text-charcoal/50 hover:text-charcoal" title={fa ? 'بستن' : 'Dismiss'}>
+            <X size={12} />
+          </button>
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2 text-[10px] uppercase tracking-[0.16em] text-charcoal/50">
         <span className="bg-cream/85 px-2 py-1">{room.name}</span>
         <span className="bg-cream/85 px-2 py-1" dir="ltr">
           {room.width.toFixed(2)} × {room.depth.toFixed(2)} × {room.height.toFixed(2)} m
         </span>
+        <span className="bg-cream/85 px-2 py-1">{room.lighting.night ? (fa ? 'شب' : 'Night') : fa ? 'روز' : 'Day'}</span>
       </div>
+
       {camera === 'walk' && (
         <div className="pointer-events-none absolute bottom-3 right-3 bg-cream/85 px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-charcoal/50">
           WASD / arrows

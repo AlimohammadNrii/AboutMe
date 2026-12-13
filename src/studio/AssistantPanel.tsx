@@ -4,7 +4,7 @@ import { useI18n } from '../lib/i18n';
 import { useStudio } from './store';
 import { buildProposal, placeProposal, type Proposal } from './design-engine';
 import { PRODUCTS } from '../data/catalog';
-import { ProductVisual } from '../components/site/visuals';
+import { ProductThumb } from './three/ProductThumb';
 import { Button } from '../components/ui/primitives';
 import { formatPrice, parseList } from '../lib/format';
 import { roomBounds } from './placement';
@@ -89,10 +89,14 @@ export function AssistantPanel() {
               if (!product) return null;
               return (
                 <div key={item.productId} className="flex gap-2 border border-line bg-ivory p-1.5">
-                  <ProductVisual
+                  <ProductThumb
                     kind={product.procedural}
+                    width={product.width}
+                    height={product.height}
+                    depth={product.depth}
                     colors={parseList<string>(product.colors)}
-                    className="h-12 w-14 shrink-0"
+                    material={product.material}
+                    className="h-12 w-14 shrink-0 object-contain"
                   />
                   <div className="min-w-0">
                     <p className="truncate text-[11px] font-medium">

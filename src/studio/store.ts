@@ -9,6 +9,8 @@ export type Tool = 'select' | 'room' | 'polygon' | 'door' | 'window' | 'measure'
 export type ViewMode = '2d' | '3d';
 export type CameraMode = 'perspective' | 'top' | 'front' | 'side' | 'walk';
 export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error';
+export type TransformMode = 'translate' | 'rotate' | 'scale';
+export type Quality = 'high' | 'balanced' | 'low';
 
 type Snapshot = { rooms: Room[]; placements: Placement[] };
 
@@ -28,6 +30,16 @@ type StudioState = {
   savedAt: string | null;
   past: Snapshot[];
   future: Snapshot[];
+  /** Objects currently playing their exit animation before removal. */
+  exiting: string[];
+  /** Object attached to the pointer while it is being placed in 3D. */
+  placing: string | null;
+  transformMode: TransformMode;
+  quality: Quality;
+  setPlacing: (id: string | null) => void;
+  setTransformMode: (mode: TransformMode) => void;
+  setQuality: (quality: Quality) => void;
+  finishExit: (ids: string[]) => void;
   planImage: { url: string; width: number; x: number; z: number; opacity: number } | null;
   init: (project: Project) => void;
   setPlanImage: (image: StudioState['planImage']) => void;
@@ -74,6 +86,18 @@ export const useStudio = create<StudioState>()((set, get) => ({
   past: [],
   future: [],
   planImage: null,
+  exiting: [],
+  placing: null,
+  transformMode: 'translate',
+  quality: 'high',
+
+  setPlacing: (placing) => set({ placing }),
+  setTransformMode: (transformMode) => set({ transformMode }),
+  setQuality: (quality) => set({ quality }),
+
+  finishExit: (ids) => {
+    set({ exiting: get().exiting.filter((id) => !ids.includes(id)) });
+  },
 
   init: (project) => {
     const rooms = project.rooms.map(normalizeRoom);
@@ -85,6 +109,8 @@ export const useStudio = create<StudioState>()((set, get) => ({
       selected: [],
       past: [],
       future: [],
+      exiting: [],
+      placing: null,
       saveStatus: 'saved',
       savedAt: project.updatedAt,
       planImage: project.planImage
@@ -206,7 +232,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     get().commit((draft) => {
       draft.placements.push(placement);
     });
-    set({ selected: [placement.id], activeRoomId: roomId, tool: 'select' });
+    set({ selected: [placement.id], activeRoomId: roomId, tool: 'select', placing: placement.id });
   },
 
   addPlacements: (roomId, placements) => {
@@ -230,10 +256,14 @@ export const useStudio = create<StudioState>()((set, get) => ({
   deleteSelected: () => {
     const selected = get().selected;
     if (!selected.length) return;
-    get().commit((draft) => {
-      draft.placements = draft.placements.filter((placement) => !selected.includes(placement.id));
-    });
-    set({ selected: [] });
+    // Play the exit animation first, then remove from the saved model.
+    set({ exiting: Array.from(new Set([...get().exiting, ...selected])), selected: [], placing: null });
+    window.setTimeout(() => {
+      get().commit((draft) => {
+        draft.placements = draft.placements.filter((placement) => !selected.includes(placement.id));
+      });
+      get().finishExit(selected);
+    }, 420);
   },
 
   duplicateSelected: () => {

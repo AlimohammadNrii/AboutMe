@@ -7,7 +7,7 @@ import { post } from '../../lib/api';
 import { categoryLabel } from '../../data/catalog';
 import { formatPrice } from '../../lib/format';
 import { cx } from '../ui/primitives';
-import { ProductVisual } from './visuals';
+import { ProductThumb } from '../../studio/three/ProductThumb';
 import type { Product } from '../../lib/types';
 
 export function ProductCard({
@@ -43,12 +43,17 @@ export function ProductCard({
   return (
     <Link to={`/catalog/${product.id}`} className="group block">
       <div className="relative">
-        <ProductVisual
-          kind={product.procedural}
-          colors={colors}
-          code={product.code}
-          className={cx('border border-line transition-colors group-hover:border-charcoal/25', compact && 'aspect-square')}
-        />
+        <div className={cx('relative overflow-hidden border border-line bg-[#EFE9DE] transition-colors group-hover:border-charcoal/25', compact ? 'aspect-square' : 'aspect-[4/3]')}>
+          <ProductThumb
+            kind={product.procedural}
+            width={product.width}
+            height={product.height}
+            depth={product.depth}
+            colors={colors}
+            material={product.material}
+            className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.04]"
+          />
+        </div>
         {user && (
           <button
             onClick={toggle}

@@ -8,7 +8,7 @@ import { roomArea } from './placement';
 import { estimateRoom } from './pricing';
 import { materialQuantities, roomSurfaces } from '../lib/geometry';
 import { formatArea, formatDateTime, formatLength, formatPrice, parseList } from '../lib/format';
-import { ProductVisual } from '../components/site/visuals';
+import { ProductThumb } from './three/ProductThumb';
 import { Button } from '../components/ui/primitives';
 import { patch } from '../lib/api';
 import type { Project } from '../lib/types';
@@ -135,10 +135,14 @@ export function SummaryPanel({ project }: { project: Project }) {
                 key={placement.id}
                 className={`flex items-center gap-2 border-b border-line/70 py-1 ${selected.includes(placement.id) ? 'bg-sand/40' : ''}`}
               >
-                <ProductVisual
+                <ProductThumb
                   kind={product.procedural}
+                  width={product.width}
+                  height={product.height}
+                  depth={product.depth}
                   colors={parseList<string>(product.colors)}
-                  className="h-8 w-10 shrink-0"
+                  material={product.material}
+                  className="h-8 w-10 shrink-0 object-contain"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[10px] font-medium">{fa ? product.nameFa : product.name}</p>
