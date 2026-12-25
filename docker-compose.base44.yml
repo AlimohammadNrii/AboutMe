@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app_local_password
+      POSTGRES_DB: saheholnasab
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d saheholnasab"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: on-failure
+
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /workspace
+    command:
+      - sh
+      - -ec
+      - npm install --no-audit --no-fund && exec npm run dev
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://app:app_local_password@db:5432/saheholnasab
+      UPLOAD_DIR: /data/uploads
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      BASE44_PREVIEW_MODE:
+      BASE44_PUBLIC_HOST_SUFFIX:
+      BASE44_SANDBOX_HOST_DOMAIN:
+    env_file:
+      - ./.env.base44-defaults
+      - /run/base44/app.env
+    volumes:
+      - .:/workspace
+      - node_modules:/workspace/node_modules
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/').then(function(r){process.exit(r.ok?0:1)}).catch(function(){process.exit(1)})\"",
+        ]
+      interval: 15s
+      timeout: 8s
+      retries: 12
+      start_period: 120s
+    restart: on-failure
+
+volumes:
+  db_data:
+  node_modules:
+  uploads:
